@@ -30,6 +30,17 @@ export const dbConfig = {
   seed: parseBoolean(process.env.DB_SEED, true),
 };
 
+/** Parses a comma-separated list of origins ("https://a.com, https://b.com"). */
+export function parseOrigins(value: string | undefined): string[] {
+  return (value || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
+/** Browser origins allowed to call the API (CORS_ORIGIN). Empty = any origin. */
+export const corsOrigins = parseOrigins(process.env.CORS_ORIGIN);
+
 /** Fees applied to every purchase (COP). */
 export const fees = {
   /** Base fee always added to the purchase. */

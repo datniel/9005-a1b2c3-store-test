@@ -1,10 +1,13 @@
 # Nova Store — production deployment
 #
-#   cp .env.example .env      # set POSTGRES_PASSWORD (and Wompi keys)
+#   cp .env.example .env      # set POSTGRES_PASSWORD, domains and Wompi keys
 #   docker compose up -d --build
 #
-# Only "web" is published (port WEB_PORT, default 80). The API and PostgreSQL
-# are reachable only inside the compose network; Nginx proxies /api to the API.
+# Ports are bound to 127.0.0.1 by default: only the server's own Nginx (with
+# HTTPS) can reach them. PostgreSQL is never published.
+#   web → 127.0.0.1:8080   (test-nova-store.datniel.com)
+#   api → 127.0.0.1:3001   (api-test-nova.datniel.com)
+# See docs/DEPLOY.md for the step-by-step guide.
 
 name: nova-store
 
@@ -31,6 +34,8 @@ services:
     build: ./api
     image: nova-store-api
     restart: unless-stopped
+    ports:
+      - '${API_BIND:-127.0.0.1:3001}:3001'
     environment:
       PORT: 3001
       DB_HOST: db
@@ -41,6 +46,8 @@ services:
       # The schema comes from api/database/schema.sql, so the API does not touch it
       DB_SYNC: ${DB_SYNC:-none}
       DB_SEED: ${DB_SEED:-false}
+      # Browser origins allowed to call the API (the store's domain)
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
       BASE_FEE: ${BASE_FEE:-5000}
       DELIVERY_FEE: ${DELIVERY_FEE:-12000}
       WOMPI_API_URL: ${WOMPI_API_URL:-https://sandbox.wompi.co/v1}
@@ -51,11 +58,15 @@ services:
         condition: service_healthy
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      args:
+        # API URL baked into the frontend at build time (rebuild "web" if it changes)
+        VITE_API_URL: ${PUBLIC_API_URL:-/api}
     image: nova-store-web
     restart: unless-stopped
     ports:
-      - '${WEB_PORT:-80}:80'
+      - '${WEB_BIND:-127.0.0.1:8080}:80'
     depends_on:
       api:
         condition: service_healthy

@@ -7,6 +7,10 @@ RUN npm ci
 
 COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
+
+# API base URL baked into the bundle ("/api" = same origin through Nginx)
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 # ---------- Runtime: Nginx serves the SPA and proxies /api to the API ----------

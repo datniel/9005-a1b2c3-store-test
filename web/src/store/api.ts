@@ -15,7 +15,7 @@ import type {
  */
 export const storeApi = createApi({
   reducerPath: 'storeApi',
-  baseQuery: fetchBaseQuery({ baseUrl: '/api' }),
+  baseQuery: fetchBaseQuery({ baseUrl: __API_URL__ }),
   tagTypes: ['Product', 'DeliveryInfo'],
   endpoints: (builder) => ({
     getProducts: builder.query<Product[], void>({

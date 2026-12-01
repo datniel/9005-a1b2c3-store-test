@@ -13,6 +13,7 @@ Tienda de prueba con productos que se pueden comprar con tarjeta de crédito (VI
 ```
 docker-compose.yml       # Despliegue: web (Nginx) + api + PostgreSQL
 .env.example             # Variables de docker compose
+docs/DEPLOY.md           # Guía de despliegue en servidor
 api/
   Dockerfile              # Imagen de la API (build TS → node dist)
   database/
@@ -133,25 +134,26 @@ cd web && npm install && npm run dev     # http://localhost:5173
 
 ## Despliegue con Docker Compose
 
+> 📘 **Guía paso a paso para publicar en el servidor** (dominios, contraseña de la BD, Nginx con HTTPS, backups y actualizaciones): [docs/DEPLOY.md](docs/DEPLOY.md)
+
 `docker-compose.yml` levanta todo en un servidor con Docker:
 
-| Servicio | Imagen | Rol | Expuesto |
-| -------- | ------ | --- | -------- |
-| `web`    | `web/Dockerfile` → Nginx 1.27 | Sirve la app (build de Vite) y hace proxy de `/api` a la API. Rutas SPA (`/productos/:id`) resueltas a `index.html`. | Sí, puerto `WEB_PORT` (80 por defecto) |
-| `api`    | `api/Dockerfile` → Node 22 | API compilada (`node dist/index.js`), solo dependencias de producción, usuario sin privilegios. | No (solo red interna) |
+| Servicio | Imagen | Rol | Publicado en el servidor |
+| -------- | ------ | --- | ------------------------ |
+| `web`    | `web/Dockerfile` → Nginx 1.27 | Sirve la app (build de Vite). Rutas SPA (`/productos/:id`) resueltas a `index.html`; también reenvía `/api` a la API. | `WEB_BIND` (`127.0.0.1:8080`) |
+| `api`    | `api/Dockerfile` → Node 22 | API compilada (`node dist/index.js`), solo dependencias de producción, usuario sin privilegios. | `API_BIND` (`127.0.0.1:3001`) |
 | `db`     | `postgres:16-alpine` | Base de datos con volumen persistente `pgdata`. | No (solo red interna) |
 
 ```bash
-cp .env.example .env        # define POSTGRES_PASSWORD y, si aplica, las llaves de Wompi
+cp .env.example .env && chmod 600 .env   # POSTGRES_PASSWORD, dominios y llaves de Wompi
 docker compose up -d --build
-# → http://<servidor>:80
 ```
 
-- **Base de datos**: en el primer arranque (volumen vacío) PostgreSQL ejecuta `api/database/schema.sql` y `seed.sql`. Por eso la API corre con `DB_SYNC=none` y `DB_SEED=false` (configurables en `.env`). Esos scripts no vuelven a ejecutarse mientras exista el volumen.
+- **Solo localhost**: los puertos se publican en `127.0.0.1`, así que solo el Nginx del servidor (con HTTPS) llega a ellos.
+- **Base de datos**: en el primer arranque (volumen vacío) PostgreSQL crea el usuario y la base con `POSTGRES_*` y ejecuta `api/database/schema.sql` + `seed.sql`. Por eso la API corre con `DB_SYNC=none` y `DB_SEED=false`. `POSTGRES_PASSWORD` es obligatoria y **solo se aplica al crear el volumen**.
 - **Orden de arranque**: `db` (healthcheck `pg_isready`) → `api` (healthcheck `/api/health`) → `web`.
-- **Mismo origen**: el navegador solo habla con Nginx; `/api/*` se reenvía a `api:3001`, así que no hace falta CORS ni configurar la URL de la API en el frontend. El proxy espera hasta 90 s, porque el pago consulta el estado en Wompi.
-- `POSTGRES_PASSWORD` es obligatoria: `docker compose` no arranca sin ella.
-- **HTTPS**: el compose publica HTTP; en producción ponlo detrás de un proxy con TLS (Caddy, Traefik, Nginx o el balanceador del proveedor).
+- **URL de la API en el frontend** (`PUBLIC_API_URL`): se incrusta al compilar la imagen `web` (por ejemplo `https://api-test-nova.datniel.com/api`). Con `/api` la tienda usa su propio dominio y el proxy interno.
+- **CORS** (`CORS_ORIGIN`): orígenes que pueden llamar a la API desde el navegador, separados por coma (por ejemplo `https://test-nova-store.datniel.com`). Vacío = cualquier origen (desarrollo).
 
 Comandos útiles:
 
@@ -174,7 +176,7 @@ cd web && npm test            # o npm run test:coverage
 
 | Proyecto | Herramientas | Tests | Cobertura (stmts / branches / funcs / lines) |
 | -------- | ------------ | ----- | -------------------------------------------- |
-| `api/`   | Jest, ts-jest, Supertest | 85 | 97 % / 94 % / 87 % / 98 % |
+| `api/`   | Jest, ts-jest, Supertest | 90 | 97 % / 94 % / 87 % / 98 % |
 | `web/`   | Jest, ts-jest, jsdom, Testing Library | 73 | 99 % / 98 % / 98 % / 99 % |
 
 - **API** (`api/tests/`): las rutas se prueban con Supertest sobre `src/app.ts` (sin `listen` ni conexión a la BD); los modelos de Sequelize y el servicio de Wompi se mockean, así que no requieren PostgreSQL ni red.

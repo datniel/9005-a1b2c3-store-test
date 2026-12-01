@@ -9,6 +9,7 @@ module.exports = {
   moduleNameMapper: {
     '\.css$': '<rootDir>/tests/setup/styleStub.cjs',
   },
+  globals: { __API_URL__: '/api' },
   setupFilesAfterEnv: ['<rootDir>/tests/setup/setupTests.ts'],
   clearMocks: true,
   restoreMocks: true,
