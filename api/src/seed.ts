@@ -74,10 +74,9 @@ export async function seedIfEmpty(): Promise<void> {
 
 // Allow running directly: npm run seed
 if (require.main === module) {
-  import('./db').then(async ({ sequelize }) => {
-    await import('./models/Transaction');
-    await import('./models/Delivery');
-    await sequelize.sync({ alter: true });
+  // Applies the DB_SYNC strategy, then seeds (regardless of DB_SEED: running it is explicit)
+  Promise.all([import('./db'), import('./database')]).then(async ([{ sequelize }, { syncSchema }]) => {
+    await syncSchema();
     await seedIfEmpty();
     await sequelize.close();
     console.log('✔ Seed completed');

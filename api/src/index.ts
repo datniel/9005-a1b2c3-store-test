@@ -1,20 +1,11 @@
-import dotenv from 'dotenv';
-import { sequelize } from './db';
 import { app } from './app';
-import { seedIfEmpty } from './seed';
-
-dotenv.config();
+import { initDatabase } from './database';
 
 const PORT = Number(process.env.PORT) || 3001;
 
 async function start() {
   try {
-    await sequelize.authenticate();
-    console.log('✔ Database connection established');
-    await sequelize.sync({ alter: true });
-    console.log('✔ Tables synchronized');
-    await seedIfEmpty();
-
+    await initDatabase();
     app.listen(PORT, () => {
       console.log(`✔ API listening on http://localhost:${PORT}`);
     });

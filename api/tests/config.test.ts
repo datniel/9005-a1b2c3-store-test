@@ -25,7 +25,7 @@ describe('config', () => {
     });
     expect(fees).toEqual({ baseFee: 5000, deliveryFee: 12000 });
     expect(wompiConfig.enabled).toBe(false);
-    expect(wompiConfig.apiUrl).toContain('wompi');
+    expect(wompiConfig.apiUrl).toBe('https://sandbox.wompi.co/v1');
   });
 
   it('reads fees and Wompi keys from the environment', () => {

@@ -12,9 +12,14 @@ Tienda de prueba con productos que se pueden comprar con tarjeta de crédito (VI
 
 ```
 api/
+  database/
+    schema.sql            # Script DDL para crear la base de datos manualmente
+    seed.sql              # Datos de prueba (los 3 productos)
   src/
-    index.ts              # Bootstrap: conexión, sync de tablas, seed y servidor
-    config.ts             # Tarifas (base y envío) y configuración de Wompi
+    index.ts              # Bootstrap: inicializa la BD y levanta el servidor
+    app.ts                # App de Express (rutas), sin conexión ni listen
+    database.ts           # Estrategia de esquema (DB_SYNC) y seed (DB_SEED) al arrancar
+    config.ts             # Variables de entorno: BD, tarifas y Wompi
     db.ts                 # Instancia de Sequelize (config vía .env)
     seed.ts               # Seed de los 3 productos (inserta los que falten)
     cardUtils.ts          # Validación Luhn, detección de marca, expiración
@@ -57,19 +62,64 @@ web/
    DB_USER=postgres
    DB_PASSWORD=your_password_here
 
+   # Esquema y datos al arrancar (ver "Base de datos")
+   DB_SYNC=safe        # none | safe | alter
+   DB_SEED=true        # true | false
+
    BASE_FEE=5000
    DELIVERY_FEE=12000
 
    # Wompi sandbox — si se dejan vacías se usa el simulador local
-   WOMPI_API_URL=https://api-sandbox.co.uat.wompi.dev/v1
+   WOMPI_API_URL=https://sandbox.wompi.co/v1
    WOMPI_PUBLIC_KEY=
    WOMPI_INTEGRITY_SECRET=
    ```
 
+   Las llaves `pub_test_…` corresponden a `https://sandbox.wompi.co/v1`.
+
+## Base de datos
+
+### Actualización del modelo de datos al arrancar (`DB_SYNC`)
+
+La API decide qué hacer con el esquema según `DB_SYNC`:
+
+| Valor            | Qué hace al arrancar | Cuándo usarlo |
+| ---------------- | -------------------- | ------------- |
+| `safe` (defecto) | Crea las tablas que **no existan** (`sequelize.sync()`). Nunca modifica tablas existentes ni borra datos. | Uso normal: la primera ejecución crea todo y las siguientes no tocan el esquema. |
+| `alter`          | **Actualiza** las tablas existentes para que coincidan con los modelos (`sequelize.sync({ alter: true })`): agrega/modifica columnas. | Solo en desarrollo, después de cambiar un modelo. Desactívalo luego: en cada arranque Sequelize vuelve a crear los índices `UNIQUE` y se van duplicando. |
+| `none`           | No toca el esquema; solo se conecta. | Base de datos creada a mano con `database/schema.sql`, o administrada por un DBA / migraciones. |
+
+Un valor distinto a estos tres detiene el arranque con un error explícito. `npm run seed` respeta el mismo `DB_SYNC`.
+
+### Datos de prueba (`DB_SEED`)
+
+- `DB_SEED=true` (defecto): al arrancar inserta los 3 productos de prueba **solo si no existen** (por nombre). Nunca modifica el stock ni el precio de productos existentes; solo completa traducciones vacías y renombra los productos de la marca anterior.
+- `DB_SEED=false`: no inserta ni modifica productos (útil si el catálogo se administra aparte).
+- `npm run seed` ejecuta el seed manualmente, independiente de `DB_SEED`.
+
+### Montar la base de datos manualmente (scripts SQL)
+
+En `api/database/` están los scripts para PostgreSQL 12+, equivalentes a lo que crean los modelos de Sequelize (mismos tipos, nombres de constraints y llaves foráneas):
+
+| Script       | Contenido |
+| ------------ | --------- |
+| `schema.sql` | Tipos enum (`enum_transactions_status`, `enum_deliveries_status`) y tablas `products`, `transactions`, `deliveries`, `delivery_infos` con sus PK, `UNIQUE` y FK. |
+| `seed.sql`   | Los 3 productos de prueba (español + inglés). |
+
+Ambos son **idempotentes**: se pueden ejecutar varias veces sin error y nunca borran ni modifican datos existentes.
+
+```bash
+psql -U postgres -c "CREATE DATABASE wompi_test;"
+psql -U postgres -d wompi_test -f api/database/schema.sql
+psql -U postgres -d wompi_test -f api/database/seed.sql     # opcional
+```
+
+Luego arranca la API con `DB_SYNC=none` (y `DB_SEED=false` si no quieres que toque los productos).
+
 ## Ejecución
 
 ```bash
-# Terminal 1 — API (crea tablas y productos de prueba automáticamente)
+# Terminal 1 — API (con DB_SYNC=safe y DB_SEED=true crea tablas y productos automáticamente)
 cd api && npm install && npm run dev     # http://localhost:3001
 
 # Terminal 2 — Frontend
@@ -87,7 +137,7 @@ cd web && npm test            # o npm run test:coverage
 
 | Proyecto | Herramientas | Tests | Cobertura (stmts / branches / funcs / lines) |
 | -------- | ------------ | ----- | -------------------------------------------- |
-| `api/`   | Jest, ts-jest, Supertest | 66 | 96 % / 94 % / 83 % / 97 % |
+| `api/`   | Jest, ts-jest, Supertest | 85 | 97 % / 94 % / 87 % / 98 % |
 | `web/`   | Jest, ts-jest, jsdom, Testing Library | 73 | 99 % / 98 % / 98 % / 99 % |
 
 - **API** (`api/tests/`): las rutas se prueban con Supertest sobre `src/app.ts` (sin `listen` ni conexión a la BD); los modelos de Sequelize y el servicio de Wompi se mockean, así que no requieren PostgreSQL ni red.
