@@ -1,28 +1,9 @@
-import express from 'express';
-import cors from 'cors';
 import dotenv from 'dotenv';
 import { sequelize } from './db';
-import './models/Product';
-import './models/Transaction';
-import './models/Delivery';
-import './models/DeliveryInfo';
+import { app } from './app';
 import { seedIfEmpty } from './seed';
-import productsRouter from './routes/products';
-import transactionsRouter from './routes/transactions';
-import { fees } from './config';
-import deliveryInfoRouter from './routes/deliveryInfo';
 
 dotenv.config();
-
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-app.use('/api/products', productsRouter);
-app.get('/api/fees', (_req, res) => res.json(fees));
-app.use('/api/transactions', transactionsRouter);
-app.use('/api/delivery-info', deliveryInfoRouter);
 
 const PORT = Number(process.env.PORT) || 3001;
 

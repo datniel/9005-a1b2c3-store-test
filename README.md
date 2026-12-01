@@ -76,6 +76,23 @@ cd api && npm install && npm run dev     # http://localhost:3001
 cd web && npm install && npm run dev     # http://localhost:5173
 ```
 
+## Tests unitarios (Jest)
+
+Ambos proyectos usan **Jest + ts-jest** con un umbral mínimo de cobertura del **80 %** (statements, branches, functions y lines); `npm run test:coverage` falla si no se alcanza.
+
+```bash
+cd api && npm test            # o npm run test:coverage
+cd web && npm test            # o npm run test:coverage
+```
+
+| Proyecto | Herramientas | Tests | Cobertura (stmts / branches / funcs / lines) |
+| -------- | ------------ | ----- | -------------------------------------------- |
+| `api/`   | Jest, ts-jest, Supertest | 66 | 96 % / 94 % / 83 % / 97 % |
+| `web/`   | Jest, ts-jest, jsdom, Testing Library | 73 | 99 % / 98 % / 98 % / 99 % |
+
+- **API** (`api/tests/`): las rutas se prueban con Supertest sobre `src/app.ts` (sin `listen` ni conexión a la BD); los modelos de Sequelize y el servicio de Wompi se mockean, así que no requieren PostgreSQL ni red.
+- **Web** (`web/tests/`): componentes, páginas, i18n y RTK Query con un backend simulado (`tests/setup/testUtils.tsx`), incluido el flujo completo: modal → resumen → pago → resultado → regreso al producto con el stock actualizado.
+
 ## Páginas
 
 | Ruta              | Contenido                                                      |
