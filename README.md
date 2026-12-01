@@ -135,6 +135,17 @@ Los datos de la tarjeta nunca se guardan: solo marca y últimos 4 dígitos.
 
 ## API
 
+### Postman
+
+Colección con todos los endpoints (incluye ejemplos de error y tests):
+
+- **Colección pública:** https://www.postman.com/datniel-7611726/9005-a1b2c3-store-test/collection/60663588-c9fc055d-54be-4a1e-ba7d-fa370b69ac85
+- **Archivo local:** [`postman/Nova-Store-API.postman_collection.json`](postman/Nova-Store-API.postman_collection.json) — impórtalo en Postman (*Import → File*).
+
+La variable `baseUrl` apunta a `http://localhost:3001` y `transactionId` se guarda sola al crear una transacción.
+
+### Endpoints
+
 | Método | Ruta                          | Descripción                                           |
 | ------ | ----------------------------- | ----------------------------------------------------- |
 | GET    | `/api/health`                 | Health check                                          |

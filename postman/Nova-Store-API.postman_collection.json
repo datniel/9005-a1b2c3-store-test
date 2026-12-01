@@ -1,0 +1,509 @@
+{
+  "info": {
+    "_postman_id": "6f3c1a52-8d1e-4b7a-9c35-2e4f7a1b9d10",
+    "name": "Nova Store API",
+    "description": "API de la tienda Nova Store (prueba técnica Wompi).\n\n**Flujo de compra:**\n1. `Transactions › Create transaction (PENDING)` → guarda `transactionId` automáticamente.\n2. `Transactions › Pay transaction (approved)` → paga con Wompi, actualiza la transacción, asigna la entrega y descuenta stock.\n3. `Products › Get product` → verifica el stock actualizado.\n\n**Tarjetas de prueba (sandbox Wompi):** `4242 4242 4242 4242` → APPROVED · `4111 1111 1111 1111` → DECLINED.\n\nVariables de colección: `baseUrl` (por defecto `http://localhost:3001`), `productId`, `transactionId`, `declinedTransactionId`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001", "type": "string" },
+    { "key": "productId", "value": "1", "type": "string" },
+    { "key": "transactionId", "value": "", "type": "string" },
+    { "key": "declinedTransactionId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] },
+            "description": "Verifica que la API esté arriba."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "pm.test('returns an array of products', () => pm.expect(products).to.be.an('array'));",
+                  "if (products.length) pm.collectionVariables.set('productId', String(products[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api", "products"] },
+            "description": "Lista todos los productos (ordenados por id) con nombre, descripción (ES/EN), precio, stock e imagen. Guarda el primer id en `productId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('has stock', () => pm.expect(pm.response.json()).to.have.property('stock'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Detalle de un producto."
+          },
+          "response": []
+        },
+        {
+          "name": "Get product (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('404 Not Found', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "999999"]
+            },
+            "description": "Producto inexistente → `{ \"error\": \"Product not found\" }`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Fees",
+      "item": [
+        {
+          "name": "Get fees",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('has base and delivery fee', () => pm.expect(pm.response.json()).to.have.keys('baseFee', 'deliveryFee'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/fees", "host": ["{{baseUrl}}"], "path": ["api", "fees"] },
+            "description": "Tarifa base (siempre se suma) y tarifa de envío, en COP. Configurables con `BASE_FEE` y `DELIVERY_FEE`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Delivery info",
+      "item": [
+        {
+          "name": "Get saved delivery info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/delivery-info",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "delivery-info"]
+            },
+            "description": "Última información de envío guardada (o `null`). Se usa para precargar el formulario."
+          },
+          "response": []
+        },
+        {
+          "name": "Save delivery info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('email normalized', () => pm.expect(pm.response.json().email).to.eql('cliente@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"Cliente@Example.com\",\n  \"address\": \"Calle 123 # 45-67\",\n  \"city\": \"Bogotá\",\n  \"phone\": \"300 123 4567\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/delivery-info",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "delivery-info"]
+            },
+            "description": "Crea o actualiza (por email) la información de envío."
+          },
+          "response": []
+        },
+        {
+          "name": "Save delivery info (400 validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('lists details', () => pm.expect(pm.response.json().details).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no-es-un-email\",\n  \"address\": \"\",\n  \"city\": \"\",\n  \"phone\": \"abc\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/delivery-info",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "delivery-info"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Transactions",
+      "description": "Flujo de pago: crear (PENDING) → pagar con Wompi → consultar.",
+      "item": [
+        {
+          "name": "Create transaction (PENDING)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const tx = pm.response.json();",
+                  "pm.test('status is PENDING', () => pm.expect(tx.status).to.eql('PENDING'));",
+                  "pm.test('total = product + base fee + delivery fee', () => pm.expect(tx.total).to.eql(tx.productAmount + tx.baseFee + tx.deliveryFee));",
+                  "pm.collectionVariables.set('transactionId', String(tx.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"quantity\": 1,\n  \"card\": {\n    \"number\": \"4242424242424242\",\n    \"holder\": \"Ana Pérez\",\n    \"expiry\": \"12/29\",\n    \"cvc\": \"123\"\n  },\n  \"customer\": { \"email\": \"cliente@example.com\" },\n  \"delivery\": {\n    \"address\": \"Calle 123 # 45-67\",\n    \"city\": \"Bogotá\",\n    \"phone\": \"3001234567\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions"]
+            },
+            "description": "Valida tarjeta (Luhn, VISA/MasterCard, vencimiento, CVC) y datos de envío, verifica stock y crea la transacción en **PENDING** con su número (`reference`). Guarda el id en `transactionId`.\n\nSolo se almacenan la marca y los últimos 4 dígitos de la tarjeta."
+          },
+          "response": []
+        },
+        {
+          "name": "Pay transaction (approved)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('APPROVED', () => pm.expect(body.transaction.status).to.eql('APPROVED'));",
+                  "pm.test('returns updated stock', () => pm.expect(body.product).to.have.property('stock'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"card\": {\n    \"number\": \"4242424242424242\",\n    \"holder\": \"Ana Pérez\",\n    \"expiry\": \"12/29\",\n    \"cvc\": \"123\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions/{{transactionId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions", "{{transactionId}}", "pay"]
+            },
+            "description": "Paga la transacción con Wompi (acceptance token → token de tarjeta → transacción → consulta de estado). Con el resultado actualiza la transacción; si es APPROVED asigna la entrega y descuenta el stock.\n\nLa tarjeta debe ser la misma de la creación (se compara con los últimos 4 dígitos). Puede tardar unos segundos."
+          },
+          "response": []
+        },
+        {
+          "name": "Pay again (409 already processed)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"card\": {\n    \"number\": \"4242424242424242\",\n    \"holder\": \"Ana Pérez\",\n    \"expiry\": \"12/29\",\n    \"cvc\": \"123\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions/{{transactionId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions", "{{transactionId}}", "pay"]
+            },
+            "description": "Una transacción ya procesada no se puede volver a pagar."
+          },
+          "response": []
+        },
+        {
+          "name": "Get transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('has reference', () => pm.expect(pm.response.json().reference).to.match(/^TX-/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions", "{{transactionId}}"]
+            },
+            "description": "Consulta el estado y los montos de una transacción."
+          },
+          "response": []
+        },
+        {
+          "name": "Create transaction (declined card)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('declinedTransactionId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"quantity\": 1,\n  \"card\": {\n    \"number\": \"4111111111111111\",\n    \"holder\": \"Ana Pérez\",\n    \"expiry\": \"12/29\",\n    \"cvc\": \"123\"\n  },\n  \"customer\": { \"email\": \"cliente@example.com\" },\n  \"delivery\": {\n    \"address\": \"Calle 123 # 45-67\",\n    \"city\": \"Bogotá\",\n    \"phone\": \"3001234567\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions"]
+            },
+            "description": "Crea una transacción con la tarjeta de prueba que Wompi rechaza. Guarda el id en `declinedTransactionId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Pay transaction (declined)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('DECLINED', () => pm.expect(pm.response.json().transaction.status).to.eql('DECLINED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"card\": {\n    \"number\": \"4111111111111111\",\n    \"holder\": \"Ana Pérez\",\n    \"expiry\": \"12/29\",\n    \"cvc\": \"123\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions/{{declinedTransactionId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions", "{{declinedTransactionId}}", "pay"]
+            },
+            "description": "Pago rechazado: la transacción queda DECLINED y el stock no cambia."
+          },
+          "response": []
+        },
+        {
+          "name": "Create transaction (400 validation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('lists details', () => pm.expect(pm.response.json().details).to.include('Only VISA and MasterCard are accepted'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"quantity\": 0,\n  \"card\": {\n    \"number\": \"378282246310005\",\n    \"holder\": \"\",\n    \"expiry\": \"01/20\",\n    \"cvc\": \"1\"\n  },\n  \"customer\": { \"email\": \"no-es-email\" },\n  \"delivery\": { \"address\": \"\", \"city\": \"\", \"phone\": \"abc\" }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions"]
+            },
+            "description": "Ejemplo de errores de validación (Amex no soportada, tarjeta vencida, CVC, email, envío, cantidad)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create transaction (409 insufficient stock)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('insufficient stock', () => pm.expect(pm.response.json().error).to.match(/Insufficient stock/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"quantity\": 100000,\n  \"card\": {\n    \"number\": \"4242424242424242\",\n    \"holder\": \"Ana Pérez\",\n    \"expiry\": \"12/29\",\n    \"cvc\": \"123\"\n  },\n  \"customer\": { \"email\": \"cliente@example.com\" },\n  \"delivery\": {\n    \"address\": \"Calle 123 # 45-67\",\n    \"city\": \"Bogotá\",\n    \"phone\": \"3001234567\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get transaction (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('404 Not Found', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/transactions/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transactions", "999999"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
