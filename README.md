@@ -2,6 +2,19 @@
 
 Tienda de prueba con productos que se pueden comprar con tarjeta de crédito (VISA / MasterCard) a través de Wompi.
 
+## 🌐 Demo desplegada en AWS
+
+La aplicación está publicada en un servidor de **AWS** con Docker Compose, detrás de Nginx con HTTPS (certificados de Let's Encrypt / certbot):
+
+| Qué | URL |
+| --- | --- |
+| **Tienda (web)** | https://test-nova-store.datniel.com |
+| **API** | https://api-test-nova.datniel.com/api |
+| Health check de la API | https://api-test-nova.datniel.com/api/health |
+| Productos (JSON) | https://api-test-nova.datniel.com/api/products |
+
+Los pagos usan el **sandbox de Wompi**: prueba con `4242 4242 4242 4242` (aprobada) o `4111 1111 1111 1111` (rechazada). Ver [Tarjetas de prueba](#tarjetas-de-prueba) y la guía de despliegue en [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Stack
 
 - **Frontend** (`web/`): React 18 + TypeScript + Vite + **Redux Toolkit (RTK Query)** + React Router
@@ -231,7 +244,7 @@ Colección con todos los endpoints (incluye ejemplos de error y tests):
 - **Colección pública:** https://www.postman.com/datniel-7611726/9005-a1b2c3-store-test/collection/60663588-c9fc055d-54be-4a1e-ba7d-fa370b69ac85
 - **Archivo local:** [`postman/Nova-Store-API.postman_collection.json`](postman/Nova-Store-API.postman_collection.json) — impórtalo en Postman (*Import → File*).
 
-La variable `baseUrl` apunta a `http://localhost:3001` y `transactionId` se guarda sola al crear una transacción.
+La variable `baseUrl` apunta a `http://localhost:3001`; para probar la API desplegada en AWS cámbiala a `https://api-test-nova.datniel.com`. `transactionId` se guarda sola al crear una transacción.
 
 ### Endpoints
 
