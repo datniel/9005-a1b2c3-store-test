@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+tests
+jest.config.cjs
+tsconfig.jest.json
+.env
+*.log

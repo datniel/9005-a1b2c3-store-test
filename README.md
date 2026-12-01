@@ -11,7 +11,10 @@ Tienda de prueba con productos que se pueden comprar con tarjeta de crédito (VI
 ## Estructura
 
 ```
+docker-compose.yml       # Despliegue: web (Nginx) + api + PostgreSQL
+.env.example             # Variables de docker compose
 api/
+  Dockerfile              # Imagen de la API (build TS → node dist)
   database/
     schema.sql            # Script DDL para crear la base de datos manualmente
     seed.sql              # Datos de prueba (los 3 productos)
@@ -35,6 +38,8 @@ api/
       transactions.ts     # Crear transacción PENDING, pagar con Wompi, consultar
       deliveryInfo.ts     # GET/PUT /api/delivery-info
 web/
+  Dockerfile              # Imagen de la app (build Vite → Nginx)
+  nginx.conf              # SPA + proxy /api → api:3001
   src/
     App.tsx               # Layout + rutas
     pages/
@@ -124,6 +129,38 @@ cd api && npm install && npm run dev     # http://localhost:3001
 
 # Terminal 2 — Frontend
 cd web && npm install && npm run dev     # http://localhost:5173
+```
+
+## Despliegue con Docker Compose
+
+`docker-compose.yml` levanta todo en un servidor con Docker:
+
+| Servicio | Imagen | Rol | Expuesto |
+| -------- | ------ | --- | -------- |
+| `web`    | `web/Dockerfile` → Nginx 1.27 | Sirve la app (build de Vite) y hace proxy de `/api` a la API. Rutas SPA (`/productos/:id`) resueltas a `index.html`. | Sí, puerto `WEB_PORT` (80 por defecto) |
+| `api`    | `api/Dockerfile` → Node 22 | API compilada (`node dist/index.js`), solo dependencias de producción, usuario sin privilegios. | No (solo red interna) |
+| `db`     | `postgres:16-alpine` | Base de datos con volumen persistente `pgdata`. | No (solo red interna) |
+
+```bash
+cp .env.example .env        # define POSTGRES_PASSWORD y, si aplica, las llaves de Wompi
+docker compose up -d --build
+# → http://<servidor>:80
+```
+
+- **Base de datos**: en el primer arranque (volumen vacío) PostgreSQL ejecuta `api/database/schema.sql` y `seed.sql`. Por eso la API corre con `DB_SYNC=none` y `DB_SEED=false` (configurables en `.env`). Esos scripts no vuelven a ejecutarse mientras exista el volumen.
+- **Orden de arranque**: `db` (healthcheck `pg_isready`) → `api` (healthcheck `/api/health`) → `web`.
+- **Mismo origen**: el navegador solo habla con Nginx; `/api/*` se reenvía a `api:3001`, así que no hace falta CORS ni configurar la URL de la API en el frontend. El proxy espera hasta 90 s, porque el pago consulta el estado en Wompi.
+- `POSTGRES_PASSWORD` es obligatoria: `docker compose` no arranca sin ella.
+- **HTTPS**: el compose publica HTTP; en producción ponlo detrás de un proxy con TLS (Caddy, Traefik, Nginx o el balanceador del proveedor).
+
+Comandos útiles:
+
+```bash
+docker compose logs -f api                 # logs de la API
+docker compose exec db psql -U nova -d nova_store
+docker compose up -d --build api web       # redeploy de código (la BD no se toca)
+docker compose down                        # detener (los datos quedan en el volumen)
+docker compose down -v                     # ⚠️ detener y BORRAR la base de datos
 ```
 
 ## Tests unitarios (Jest)
